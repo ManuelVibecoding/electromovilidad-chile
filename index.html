@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="es-CL">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>La carga eléctrica en Chile, a fondo</title>
+  <meta name="description" content="Análisis personal de la carga eléctrica pública en Chile con datos de la SEC. No es un sitio de Copec Voltex.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <header class="cabecera">
+    <div class="cabecera-fila">
+      <div class="marca">
+        <h1>La carga eléctrica en Chile</h1>
+        <p class="bajada">Mapa y simuladores con datos públicos de la SEC. Análisis personal, no es un sitio de Copec Voltex.</p>
+      </div>
+      <button type="button" class="chip-auto" id="chip-auto" title="Cambiar mi auto">
+        <img id="chip-auto-img" alt="">
+        <span><small>Mi auto</small><strong id="chip-auto-nombre"></strong></span>
+      </button>
+    </div>
+    <nav class="pestanas" role="tablist" aria-label="Secciones">
+      <button role="tab" data-tab="mapa" aria-selected="true">Mapa</button>
+      <button role="tab" data-tab="auto">Mi auto</button>
+      <button role="tab" data-tab="negocio">El negocio</button>
+      <button role="tab" data-tab="fuentes">Fuentes</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- ============ MAPA ============ -->
+    <section id="tab-mapa" class="tab activa" role="tabpanel">
+      <div class="mapa-layout">
+        <div class="mapa-col">
+          <div class="contadores" id="contadores" aria-live="polite"></div>
+          <div class="mapa-caja">
+            <div id="mapa" role="region" aria-label="Mapa de cargadores públicos"></div>
+            <div class="mapa-botones">
+              <button type="button" data-zoom="stgo">Santiago</button>
+              <button type="button" data-zoom="chile">Todo Chile</button>
+            </div>
+            <div class="leyenda" id="leyenda"></div>
+          </div>
+          <p class="nota aviso-alcance" id="aviso-alcance"></p>
+        </div>
+
+        <aside class="panel-mapa">
+          <div class="modos" role="tablist" aria-label="Modo del mapa">
+            <button data-modo="explorar" aria-selected="true">Explorar</button>
+            <button data-modo="viaje">Planificar viaje</button>
+            <button data-modo="oport">Oportunidades</button>
+          </div>
+
+          <!-- Explorar -->
+          <div class="modo" id="modo-explorar">
+            <h2>¿Qué quieres ver?</h2>
+            <div class="preguntas" id="preguntas"></div>
+
+            <h3 class="sub">Colorear los puntos por</h3>
+            <div class="segmentado" id="color-modo">
+              <button data-c="operador" class="on">Operador</button>
+              <button data-c="costo">Lo que me cuesta</button>
+              <button data-c="estado">Estado ahora</button>
+            </div>
+            <p class="nota" id="color-nota"></p>
+
+            <details class="filtros" id="filtros">
+              <summary>Más filtros <span id="f-n-activos" class="badge"></span></summary>
+              <fieldset>
+                <legend>Operador</legend>
+                <div id="f-operador" class="chips"></div>
+                <label class="linea"><input type="checkbox" id="f-solo-uno"> Solo uno a la vez</label>
+              </fieldset>
+              <fieldset id="f-cat-wrap">
+                <legend>Categoría Voltex</legend>
+                <div id="f-cat" class="chips"></div>
+              </fieldset>
+              <fieldset>
+                <legend>Velocidad</legend>
+                <div id="f-vel" class="chips"></div>
+                <div class="rango">
+                  <label>Desde <input type="number" id="f-kw-min" min="0" max="500" step="1" value="0" inputmode="numeric"> kW</label>
+                  <label>hasta <input type="number" id="f-kw-max" min="0" max="500" step="1" value="500" inputmode="numeric"> kW</label>
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend>Conector</legend>
+                <div id="f-con" class="chips"></div>
+              </fieldset>
+              <fieldset>
+                <legend>Dónde</legend>
+                <label class="bloque">Región <select id="f-region"><option value="">Todas</option></select></label>
+                <label class="bloque">Buscar comuna o nombre <input type="search" id="f-buscar" placeholder="Ej.: Providencia, Marina, Ruta 5" autocomplete="off"></label>
+                <label class="bloque">Tipo de lugar <select id="f-lugar"><option value="">Todos</option></select></label>
+              </fieldset>
+              <fieldset>
+                <legend>Estado ahora</legend>
+                <div id="f-estado" class="chips"></div>
+              </fieldset>
+              <fieldset>
+                <legend>Precio y horario</legend>
+                <label class="bloque">Precio máximo por kWh: <strong id="f-precio-txt">sin tope</strong>
+                  <input type="range" id="f-precio" min="200" max="500" step="5" value="500"></label>
+                <label class="linea"><input type="checkbox" id="f-sin-precio" checked> Incluir sitios sin precio informado</label>
+                <label class="linea"><input type="checkbox" id="f-24"> Solo abiertos 24 horas</label>
+                <label class="linea"><input type="checkbox" id="f-compat"> Solo compatibles con mi auto</label>
+              </fieldset>
+              <button type="button" class="btn-sec" id="f-limpiar">Limpiar filtros</button>
+            </details>
+            <p class="nota" id="mapa-resumen"></p>
+          </div>
+
+          <!-- Viaje -->
+          <div class="modo" id="modo-viaje" hidden>
+            <h2>Planifica un viaje con tu auto</h2>
+            <p class="nota">Marca dónde parar a cargar con los cargadores públicos reales compatibles con tu auto, cuánto cuesta y cuánto demora.</p>
+            <div class="auto-mini" id="v-auto"></div>
+            <div class="grid-2">
+              <label class="bloque">Desde <select id="v-origen"></select></label>
+              <label class="bloque">Hasta <select id="v-destino"></select></label>
+            </div>
+            <div class="grid-2">
+              <label class="bloque">Salgo con <strong id="v-salida-txt"></strong><input type="range" id="v-salida" min="30" max="100" step="5" value="90"></label>
+              <label class="bloque">Cargo hasta <strong id="v-hasta-txt"></strong><input type="range" id="v-hasta" min="50" max="100" step="5" value="80"></label>
+              <label class="bloque">Nunca bajar de <strong id="v-min-txt"></strong><input type="range" id="v-min" min="5" max="30" step="5" value="10"></label>
+              <label class="bloque">Gasto extra en carretera <strong id="v-extra-txt"></strong><input type="range" id="v-extra" min="0" max="40" step="5" value="15"></label>
+            </div>
+            <label class="bloque">Dónde prefiero cargar
+              <select id="v-pref">
+                <option value="equilibrado">Equilibrado: rápidos y sin desviarme</option>
+                <option value="voltex">Preferir Copec Voltex</option>
+                <option value="paradas">Menos paradas posibles</option>
+              </select>
+            </label>
+            <button type="button" class="btn" id="v-calcular">Calcular viaje</button>
+            <div id="v-resultado"></div>
+          </div>
+
+          <!-- Oportunidades -->
+          <div class="modo" id="modo-oport" hidden>
+            <h2>Dónde hay espacio para crecer</h2>
+            <p class="nota">Hipótesis propias con datos públicos, no planes de Copec Voltex.</p>
+            <div class="segmentado" id="o-vista">
+              <button data-v="tramos" class="on">Tramos sin carga rápida</button>
+              <button data-v="comp">Solo la competencia</button>
+              <button data-v="copec">Estaciones Copec candidatas</button>
+            </div>
+            <div id="o-contenido"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ============ MI AUTO ============ -->
+    <section id="tab-auto" class="tab" role="tabpanel" hidden>
+      <div class="galeria" id="a-galeria" role="listbox" aria-label="Elige tu auto"></div>
+
+      <div class="auto-hero" id="a-hero"></div>
+
+      <details class="panel ajustes" id="a-ajustes">
+        <summary>Ajustar los datos a mi versión</summary>
+        <div class="grid-inputs">
+          <label>Batería útil <span class="u">kWh</span><input type="number" id="a-bat" step="0.1" min="5" inputmode="decimal"></label>
+          <label>Consumo <span class="u">kWh/100 km</span><input type="number" id="a-cons" step="0.1" min="5" inputmode="decimal"></label>
+          <label>Carga AC máx. <span class="u">kW</span><input type="number" id="a-ac" step="0.1" min="1" inputmode="decimal"></label>
+          <label>Carga DC máx. <span class="u">kW</span><input type="number" id="a-dc" step="1" min="0" inputmode="numeric"></label>
+          <label>Conector DC <select id="a-dccon"><option>CCS 2</option><option>CHAdeMO</option><option>GB/T</option><option value="">Sin carga DC</option></select></label>
+          <label>Conector AC <select id="a-accon"><option>Tipo 2</option><option>Tipo 1</option><option>GB/T</option></select></label>
+        </div>
+        <div id="a-fuentes" class="fuentes-auto"></div>
+      </details>
+
+      <div class="dos-col">
+        <div class="panel">
+          <h2>Llenar del 10% al 80%</h2>
+          <p class="nota" id="a-llenar-bajada"></p>
+          <div id="a-llenar"></div>
+          <details class="supuestos">
+            <summary>Precios y supuestos (editables)</summary>
+            <div class="grid-inputs">
+              <label>Luz en casa <span class="u">$/kWh</span><input type="number" id="a-p-casa" step="1" inputmode="numeric"></label>
+              <label>Cargador en casa <select id="a-casa-kw"><option value="2.2">Enchufe común 2,2 kW</option><option value="7.4" selected>Wallbox 7,4 kW</option></select></label>
+              <label>Bencina 93 <span class="u">$/litro</span><input type="number" id="a-p-bencina" step="1" inputmode="numeric"></label>
+              <label>Auto a bencina <span class="u">L/100 km</span><input type="number" id="a-rend" step="0.1" inputmode="decimal"></label>
+            </div>
+            <div id="a-sup-fuentes" class="nota"></div>
+          </details>
+        </div>
+        <div class="panel">
+          <h2>Cuánto gastas cada 100 km</h2>
+          <div id="a-100km"></div>
+          <div class="acciones">
+            <button type="button" class="btn" id="a-ver-mapa">Ver en el mapa cuánto me cuesta cada cargador</button>
+            <button type="button" class="btn-sec" id="a-viaje">Planificar un viaje con este auto</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Dónde cargar</h2>
+        <div class="fila-botones">
+          <label class="linea">Región <select id="a-region"><option value="">Todas</option></select></label>
+        </div>
+        <div class="dos-col iguales">
+          <div><h3>Los más baratos para tu auto</h3><ol class="lista-sitios" id="a-baratos"></ol></div>
+          <div><h3>Los más rápidos para tu auto</h3><ol class="lista-sitios" id="a-rapidos"></ol></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ EL NEGOCIO ============ -->
+    <section id="tab-negocio" class="tab" role="tabpanel" hidden>
+      <div class="articulo">
+        <header class="art-cabecera">
+          <p class="antetitulo">El negocio de la carga eléctrica</p>
+          <h2 class="titular">Cómo gana plata un operador como Copec Voltex, y por qué el uso decide todo</h2>
+          <p class="entrada">Tres ideas en orden: qué vende, por qué un cargador público puede perder plata aunque cada kWh deje margen, y cómo se arma una propuesta para una empresa.</p>
+          <nav class="indice" aria-label="En esta página">
+            <a href="#n-1">1. Qué vende</a><a href="#n-2">2. Un cargador público</a><a href="#n-3">3. Una flota</a>
+          </nav>
+        </header>
+
+        <section class="art-seccion" id="n-1">
+          <h3 class="art-h"><span class="num">1</span> Qué vende Copec Voltex</h3>
+          <div class="tres" id="n-negocios"></div>
+        </section>
+
+        <section class="art-seccion" id="n-2">
+          <h3 class="art-h"><span class="num">2</span> ¿Por qué un cargador público gana o pierde plata?</h3>
+          <div id="n-explica"></div>
+          <div class="panel simulador">
+            <div class="segmentado" id="c-tipo"></div>
+            <label class="bloque grande">¿Cuántas horas al día hay un auto cargando? <strong id="c-horas-txt"></strong>
+              <input type="range" id="c-horas" min="0" max="12" step="0.25"></label>
+            <p class="veredicto" id="c-veredicto"></p>
+            <div id="c-grafico" class="grafico"></div>
+            <div class="dos-col iguales">
+              <div id="c-cascada"></div>
+              <div class="kpis" id="c-kpis"></div>
+            </div>
+            <details class="supuestos">
+              <summary>Cambiar supuestos y ver de dónde salen</summary>
+              <div class="grid-inputs">
+                <label>Potencia <span class="u">kW</span><input type="number" id="c-kw" step="0.1" inputmode="decimal"></label>
+                <label>Precio de venta <span class="u">$/kWh con IVA</span><input type="number" id="c-precio" step="5" inputmode="numeric"></label>
+                <label>Costo de la energía <span class="u">$/kWh neto</span><input type="number" id="c-energia" step="1" inputmode="numeric"></label>
+                <label>Cargo por potencia <span class="u">$/kW al mes</span><input type="number" id="c-potencia" step="100" inputmode="numeric"></label>
+                <label>Inversión <span class="u">$ equipo + instalación</span><input type="number" id="c-inv" step="100000" inputmode="numeric"></label>
+                <label>Vida útil <span class="u">años</span><input type="number" id="c-vida" step="1" inputmode="numeric"></label>
+                <label>Potencia promedio entregada <span class="u">% del máximo</span><input type="number" id="c-entrega" step="5" inputmode="numeric"></label>
+                <label>Mantención y software <span class="u">% de la inversión al año</span><input type="number" id="c-om" step="0.5" inputmode="decimal"></label>
+              </div>
+              <div id="c-notas" class="nota"></div>
+              <details><summary>Ver como tabla</summary><div class="tabla-scroll"><table class="tabla" id="c-tabla"></table></div></details>
+            </details>
+          </div>
+          <p class="conclusion" id="n-conclusion-1"></p>
+        </section>
+
+        <section class="art-seccion" id="n-3">
+          <h3 class="art-h"><span class="num">3</span> ¿Cómo se arma una propuesta para una empresa?</h3>
+          <p class="parrafo">Una empresa con flota no compra kWh sueltos: compra una solución. Hay que entender su operación, calcular cuánta energía y cuántos cargadores necesita, comparar contra lo que gasta en diésel y presentarlo en una página. Elige un caso y cambia lo que quieras.</p>
+          <div class="panel simulador">
+            <div class="pasos">
+              <div class="paso">
+                <div class="paso-n">Paso 1 · El cliente</div>
+                <div class="segmentado" id="b-casos"></div>
+                <p class="nota" id="b-caso-txt"></p>
+                <div class="grid-inputs">
+                  <label>Tipo de vehículo <select id="b-tipo"></select></label>
+                  <label>Cantidad <span class="u">vehículos</span><input type="number" id="b-n" min="1" step="1" inputmode="numeric"></label>
+                  <label>Recorrido <span class="u">km al día</span><input type="number" id="b-km" min="1" step="5" inputmode="numeric"></label>
+                  <label>Horas para cargar <span class="u">al día</span><input type="number" id="b-horas" min="1" max="24" step="0.5" inputmode="decimal"></label>
+                </div>
+              </div>
+              <div class="paso">
+                <div class="paso-n">Paso 2 · Energía y cargadores</div>
+                <div class="kpis" id="b-kpis-1"></div>
+                <label class="bloque" style="margin-top:.6rem">Tamaño de cargador <select id="b-cargador"></select></label>
+              </div>
+              <div class="paso">
+                <div class="paso-n">Paso 3 · Diésel contra electricidad</div>
+                <div id="b-comparacion"></div>
+                <div class="kpis" id="b-kpis-2"></div>
+              </div>
+            </div>
+            <details class="supuestos">
+              <summary>Cambiar supuestos y ver de dónde salen</summary>
+              <div class="grid-inputs">
+                <label>Días de operación <span class="u">al año</span><input type="number" id="b-dias" min="1" max="366" step="1" inputmode="numeric"></label>
+                <label>Consumo eléctrico <span class="u">kWh/100 km</span><input type="number" id="b-cons" step="0.1" inputmode="decimal"></label>
+                <label>Consumo diésel <span class="u">L/100 km</span><input type="number" id="b-diesel" step="0.1" inputmode="decimal"></label>
+                <label>Precio del diésel <span class="u">$/litro neto de IVA</span><input type="number" id="b-p-diesel" step="1" inputmode="numeric"></label>
+                <label>Precio de la energía <span class="u">$/kWh neto</span><input type="number" id="b-p-energia" step="1" inputmode="numeric"></label>
+                <label>Cargo por potencia <span class="u">$/kW al mes</span><input type="number" id="b-p-potencia" step="100" inputmode="numeric"></label>
+                <label>Sobrecosto por vehículo eléctrico <span class="u">$ (opcional)</span><input type="number" id="b-sobrecosto" step="1000000" value="0" inputmode="numeric"></label>
+                <label>Pérdida de carga <span class="u">%</span><input type="number" id="b-perdida" step="1" value="8" inputmode="numeric"></label>
+                <label>Uso máximo de cada cargador <span class="u">% de las horas</span><input type="number" id="b-util" step="5" value="85" inputmode="numeric"></label>
+                <label>Cargadores encendidos a la vez en punta <span class="u">%</span><input type="number" id="b-coinc" step="5" value="100" inputmode="numeric"></label>
+                <label>Mantención de la carga <span class="u">% de la inversión al año</span><input type="number" id="b-om" step="0.5" value="4" inputmode="decimal"></label>
+                <label>Obras eléctricas y empalme <span class="u">% sobre equipos</span><input type="number" id="b-obras" step="5" value="30" inputmode="numeric"></label>
+              </div>
+              <div id="b-sup-notas" class="nota"></div>
+            </details>
+          </div>
+          <div class="propuesta" id="b-propuesta"></div>
+        </section>
+      </div>
+    </section>
+
+    <!-- ============ FUENTES ============ -->
+    <section id="tab-fuentes" class="tab" role="tabpanel" hidden>
+      <div class="panel texto">
+        <h2>Fuentes y método</h2>
+        <div id="fuentes-meta"></div>
+        <h3>Cómo se limpian los datos</h3>
+        <ul>
+          <li>Los sitios duplicados (misma coordenada redondeada a 4 decimales, unos 10 m) se juntan en uno y se conserva el registro más completo: con operador informado, con precio y con más cargadores. Se toma la potencia máxima del grupo, sin sumar cargadores para no contar doble.</li>
+          <li>Los "sin operador" que por el nombre son claramente de un operador (por ejemplo "Enel X - McDonald's") se asignan a ese operador y quedan marcados como inferidos.</li>
+          <li>Enel aparece como "ENEL X" en la plataforma y como "Enel Mobility Chile" en el reporte de la SEC: es el mismo operador.</li>
+          <li>Velocidad: lenta es solo AC; rápida, DC bajo 150 kW; ultra rápida, DC de 150 kW o más.</li>
+          <li>Precio de un sitio: la tarifa de energía más alta informada (normalmente la de su cargador más rápido). Los promedios usan ese valor.</li>
+          <li>El tipo de lugar viene de la SEC cuando está informado; si no, se deduce del nombre (por ejemplo "EDS" o "Aramco" es estación de servicio).</li>
+          <li>Los sitios con 50 o más cargadores lentos (hubs en malls) se muestran aparte y no entran en los contadores de cargadores ni en los promedios. Son tres de Voltex (Cenco La Florida, Cenco El Llano y Mall Arauco Estación, casi todos no disponibles al descargar, lo que sugiere uso de flotas) y tres de Enel X (Parque Arauco, con dos registros, y Espacio Urbano Las Rejas).</li>
+          <li>Planificador de viajes: la ruta la calcula el servidor público de OSRM sobre OpenStreetMap; si no responde, se usa el trazado guardado de la Ruta 5. Se consideran los cargadores a menos de 3 km de la ruta.</li>
+          <li>Oportunidades: los tramos se miden sobre el trazado de cada carretera con los cargadores DC a menos de 3 km. Las estaciones Copec vienen de OpenStreetMap y puede faltar alguna.</li>
+        </ul>
+        <h3>Qué no está</h3>
+        <p id="fuentes-alcance"></p>
+        <h3>Fotos de los autos</h3>
+        <ul id="fuentes-fotos" class="lista-fuentes"></ul>
+        <h3>Todas las fuentes</h3>
+        <ul id="fuentes-lista" class="lista-fuentes"></ul>
+      </div>
+    </section>
+  </main>
+
+  <footer class="pie"><p id="pie-datos"></p></footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="datos/cargadores_actual.js"></script>
+  <script src="datos/contexto.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/fuentes.js"></script>
+  <script src="js/geo.js"></script>
+  <script src="js/datos.js"></script>
+  <script src="js/miauto.js"></script>
+  <script src="js/mapa.js"></script>
+  <script src="js/viaje.js"></script>
+  <script src="js/oportunidades.js"></script>
+  <script src="js/auto.js"></script>
+  <script src="js/negocio.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
